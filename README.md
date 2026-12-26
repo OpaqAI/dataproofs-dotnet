@@ -43,7 +43,7 @@ key-agreement APIs; a second correction the same day added the JWK paths and `Jw
 ## Getting started
 
 ```bash
-git clone https://github.com/moisesja/dataproofs-dotnet.git
+git clone https://github.com/OpaqAI/dataproofs-dotnet.git
 cd dataproofs-dotnet
 dotnet build DataProofsDotnet.sln
 dotnet test DataProofsDotnet.sln
@@ -479,4 +479,4 @@ byte-identical output from all four. As a consumer:
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](LICENSE). The project is sponsored by [OpaqAI](https://github.com/OpaqAI).

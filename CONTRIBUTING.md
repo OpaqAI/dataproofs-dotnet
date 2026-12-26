@@ -13,7 +13,7 @@ that alter behavior must keep the PRD current.
 ## Getting started
 
 ```bash
-git clone https://github.com/moisesja/dataproofs-dotnet.git
+git clone https://github.com/OpaqAI/dataproofs-dotnet.git
 cd dataproofs-dotnet
 dotnet restore DataProofsDotnet.sln
 dotnet build DataProofsDotnet.sln

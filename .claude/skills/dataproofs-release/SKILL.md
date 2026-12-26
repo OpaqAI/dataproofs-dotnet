@@ -59,9 +59,10 @@ description: Prepare and ship a dataproofs-dotnet release. A SemVer audit under 
    - Entries from PRs merged after the prep PR go into the section (2.1.0 absorbed #62's). Run `claim-audit` on
      every absorbed or new sentence.
 2. Merge it on the owner's go-ahead, with all checks green. Then confirm main CI is green on the merge commit.
-3. Check the gate. Run `RELEASING.md`'s `gh api repos/moisesja/dataproofs-dotnet/environments/nuget-release …`
+3. Check the gate. Run `RELEASING.md`'s `gh api repos/OpaqAI/dataproofs-dotnet/environments/nuget-release …`
    command. **If `protection_rules` is empty or the required reviewer is missing, stop: do not tag.** Tell the
-   owner, because without the gate a tag publishes immediately. v1.2.0 shipped that way (#20).
+   owner, because without the gate a tag publishes immediately. v1.2.0 shipped that way (#20). Also ask the owner to
+   confirm the nuget.org policy and package owners that `RELEASING.md` describes: the policy is not visible from here.
 4. On the owner's go-ahead, create an annotated tag on the merge commit, as for v2.1.0:
    `git tag -a vX.Y.Z <merge-sha> -m "vX.Y.Z — <summary>"`, then `git push origin vX.Y.Z`.
    `RELEASING.md`'s example uses a lightweight tag; either kind triggers `publish.yml`.

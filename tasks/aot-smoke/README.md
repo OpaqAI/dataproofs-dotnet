@@ -1,7 +1,7 @@
 # aot-smoke (AC-12)
 
 This is the run-time half of PRD **NFR-7** (native AOT and trimming, issue
-[#27](https://github.com/moisesja/dataproofs-dotnet/issues/27)).
+[#27](https://github.com/OpaqAI/dataproofs-dotnet/issues/27)).
 
 The compile-time half is `IsAotCompatible` on every package. Its trim, single-file and AOT analyzer
 warnings are fatal under the repo-wide warnings-as-errors. But those analyzers only see annotated

@@ -293,26 +293,29 @@ makes `StoredKeyInfo.InstanceId` non-nullable and adds members to `ICapableKeySt
 NetCrypto floor to 2.0.0. No `PublicAPI` line changes. But `Bbs2023Cryptosuite.CreateBaseProofAsync` takes
 NetCrypto's `ICapableKeyStore` and `KeyInstanceId`, so the call the 2.1.0 sample made now fails with `CS1503`. The
 scope sentence of this policy names the `PublicAPI.*.txt` surface, and the test it applies is whether source has to
-change. The rule this adds: **raising a dependency's floor across that dependency's major is a major here when the
-dependency's types appear in this library's public API**, because a call written against the previous release can
-stop compiling with no `PublicAPI` line changed. NuGet gives that dependency's major to every consumer, and a direct
-reference below the floor fails restore (`NU1605`). So the CHANGELOG also carries a migration note for the
-dependency's own removals.
+change. The rule this adds: **raising a dependency's floor across that dependency's major is a major here when that
+major breaks source that uses the dependency's types in this library's public API**, because a call written against
+the previous release can stop compiling with no `PublicAPI` line changed. NuGet gives that dependency's major to every
+consumer, and a direct reference below the floor fails restore (`NU1605`). So the CHANGELOG also carries a migration
+note for the dependency's own removals. `Microsoft.Extensions.DependencyInjection.Abstractions` crosses a major in the
+same release, from 10 to 11, but removes no public member, so it does not count.
 
 The second applies the 2.1.0 rule to a conversion API. `JwkConversion.FromMultikey` refuses BLS12-381 G2
 Multikeys, a key form that W3C Controlled Identifiers 1.0 §2.2.2 defines and that `bbs-2023` verification methods use.
-In 2.1.0 no other API of this library could use the JWK it returned, but code outside it could, for example to compute
-a thumbprint. A known conformant use of the refused input makes the narrowing a major, even when this library had no
-use for its own output.
+In 2.1.0, `JwkThumbprint.ComputeKid` returned a key identifier for the JWK it returned. A known conformant use of the
+refused input makes the narrowing a major.
 
-The same release refuses three kinds of `bbs-2023` base proof that 2.1.0 issued and derived from. Presentations
-derived from them still verify, but their issuer must reissue them. By the 2.1.0 example this is minor material,
-because no use of the document layout is known. *Proposed, for the owner to keep or strike:* **an accept-set narrowing
-that refuses this library's own earlier output, which the previous release accepted, is a major when a later version
-could accept that output and stay conformant.** 1.2.1's case stays a patch under it: the shape it refused was
-invalid, and no conformant version could accept it. Adopting the sentence would change earlier judgments:
-- the two RFC-valid shapes that 2.1.0 refused from 2.0.0's issuers would have made 2.1.0 a major;
-- so would the unpaired-surrogate payloads that 1.4.0 refused from its own `JwsBuilder`.
+The same release refuses `bbs-2023` base proofs that 2.1.0 issued over three document layouts and derived from (issue
+#38). Presentations derived from them still verify, but their issuer must reissue them. By the 2.1.0 example this is
+minor material, because no use of these layouts is known. *Proposed, for the owner to keep or strike:* **an accept-set
+narrowing that refuses this library's own earlier output, which the previous release accepted, is a major when a later
+version could accept that output and stay conformant.** 1.2.1's case stays a patch under it: the shape it refused was
+invalid, and no conformant version could accept it. Adopting the sentence would change earlier judgments. At least
+these minors would have been majors:
+- 2.1.0, for the two RFC-valid shapes it refused from 2.0.0's issuers;
+- 1.5.0, for the valid JSON-LD documents that 1.4.0 signed and it refused;
+- 1.4.0, for the unpaired-surrogate payloads it refused from its own `JwsBuilder`, and the documents with a nested
+  duplicate name that the RDFC and legacy suites had signed.
 
 ## Downstream consumers
 
@@ -323,7 +326,7 @@ unblocks their work:
 | --- | --- | --- |
 | [moisesja/zcap-dotnet](https://github.com/moisesja/zcap-dotnet) (`ZcapLd.Core`, `ZcapLd.AspNetCore`) | `Core`, `Rdfc`, `Legacy` | [#154](https://github.com/moisesja/zcap-dotnet/issues/154) (native AOT) waits for the release that closes [#27](https://github.com/OpaqAI/dataproofs-dotnet/issues/27) — v1.4.0 — and then bumps to it. The follow-up to [#159](https://github.com/moisesja/zcap-dotnet/issues/159) adopts `LegacyVariantVerification.ConstructedVariantOnly`, new in v2.0.0; a test there pins its absence and fails on the bump by design. v3.0.0 declares NetCrypto `>= 2.0.0` and NetCid `>= 1.7.0`, so the move to it must raise `ZcapLd.Core`'s direct NetCrypto 1.7.1 and NetCid 1.6.0 references, which otherwise fail restore with `NU1605`; [#174](https://github.com/moisesja/zcap-dotnet/issues/174) asks for NetCrypto 1.9.1. |
 | [moisesja/credentials-dotnet](https://github.com/moisesja/credentials-dotnet) | `Core`, `Rdfc`, `Jose`, `Cose` (it pins `Extensions.DependencyInjection` but no project references it) | v2.1.0 closes the upstream half of [#33](https://github.com/moisesja/credentials-dotnet/issues/33) (`x5c` issuer keys, issue [#46](https://github.com/OpaqAI/dataproofs-dotnet/issues/46)), [#37](https://github.com/moisesja/credentials-dotnet/issues/37) (Type Metadata processing, issue [#47](https://github.com/OpaqAI/dataproofs-dotnet/issues/47)), [#38](https://github.com/moisesja/credentials-dotnet/issues/38) (the re-pin to -27, issue [#49](https://github.com/OpaqAI/dataproofs-dotnet/issues/49)), [#50](https://github.com/moisesja/credentials-dotnet/issues/50) (`nbf`/`exp`, issue [#45](https://github.com/OpaqAI/dataproofs-dotnet/issues/45)), [#51](https://github.com/moisesja/credentials-dotnet/issues/51) (nested claims named like reserved ones, issue [#48](https://github.com/OpaqAI/dataproofs-dotnet/issues/48)), [#52](https://github.com/moisesja/credentials-dotnet/issues/52) and [#53](https://github.com/moisesja/credentials-dotnet/issues/53) (the `System.Formats.Cbor` advisory and its local pin, issue [#50](https://github.com/OpaqAI/dataproofs-dotnet/issues/50)), and the upstream half of [#43](https://github.com/moisesja/credentials-dotnet/issues/43) (`bbs-2023` base proofs with a key-store key, a `Bbs2023Cryptosuite.CreateBaseProofAsync` overload taking an `ICapableKeyStore`, issue [#44](https://github.com/OpaqAI/dataproofs-dotnet/issues/44)). [#35](https://github.com/moisesja/credentials-dotnet/issues/35) (W3C `vc+sd-jwt`) builds on the generic layer and waits for no release, but `SdJwtVcVerifier` no longer accepts `vc+sd-jwt` (issue #49). It treats warnings as errors, so the bump also meets the `[Obsolete]` on `SdJwtVcConstants.TransitionalMediaType` if it uses that constant, and the expiry check of issue #45 in any test that verifies a fixed credential. v3.0.0 closes the upstream half of [#59](https://github.com/moisesja/credentials-dotnet/issues/59) (verification reasons, issue [#71](https://github.com/OpaqAI/dataproofs-dotnet/issues/71)), [#60](https://github.com/moisesja/credentials-dotnet/issues/60) (mandatory-only disclosure, issue [#70](https://github.com/OpaqAI/dataproofs-dotnet/issues/70)), [#61](https://github.com/moisesja/credentials-dotnet/issues/61) (presentation header, issue [#67](https://github.com/OpaqAI/dataproofs-dotnet/issues/67)), [#64](https://github.com/moisesja/credentials-dotnet/issues/64) (base-proof verification and metadata, issue [#68](https://github.com/OpaqAI/dataproofs-dotnet/issues/68)), [#65](https://github.com/moisesja/credentials-dotnet/issues/65) (derivation from a proof set, issue [#69](https://github.com/OpaqAI/dataproofs-dotnet/issues/69)), and [#66](https://github.com/moisesja/credentials-dotnet/issues/66), [#69](https://github.com/moisesja/credentials-dotnet/issues/69) and [#70](https://github.com/moisesja/credentials-dotnet/issues/70) (holder binding and pseudonyms, issues [#73](https://github.com/OpaqAI/dataproofs-dotnet/issues/73) and [#74](https://github.com/OpaqAI/dataproofs-dotnet/issues/74), experimental: the API raises `DPD0001`, which a caller suppresses to use it). v3.0.0 declares NetCrypto `>= 2.0.0` and NetCid `>= 1.7.0`, so the bump must raise `Credentials.Core`'s direct NetCrypto (1.7.1) and NetCid (1.6.0) references, which otherwise fail restore with `NU1605`, and migrate any use of NetCrypto's removed key-store types (CHANGELOG [3.0.0], issue [#101](https://github.com/OpaqAI/dataproofs-dotnet/issues/101)). |
-| [moisesja/net-did](https://github.com/moisesja/net-did) (`NetDid.Core`, did:webvh) | `Core` | [#166](https://github.com/moisesja/net-did/issues/166) adopts v3.0.0, the first release built on NetCrypto 2.0, and reads its CHANGELOG for changes to `eddsa-jcs-2022`, `DataIntegrityProofPipeline`, `PublicKeyMaterial` and verification results. Among them: the pipeline refuses a proof with a JSON `null` member (issue [#100](https://github.com/OpaqAI/dataproofs-dotnet/issues/100)), and key import validates points (issue [#76](https://github.com/OpaqAI/dataproofs-dotnet/issues/76)). net-did already pins NetCrypto 2.0.0 and NetCid 1.7.0. |
+| [moisesja/net-did](https://github.com/moisesja/net-did) (`NetDid.Core`, did:webvh) | `Core` | [#166](https://github.com/moisesja/net-did/issues/166) adopts v3.0.0, the first release built on NetCrypto 2.0, and reads its CHANGELOG for changes to `eddsa-jcs-2022`, `DataIntegrityProofPipeline`, `PublicKeyMaterial` and verification results. Among them: the pipeline refuses a proof with a JSON `null` in a standard member such as `created` (issue [#100](https://github.com/OpaqAI/dataproofs-dotnet/issues/100)), and key import validates points (issue [#76](https://github.com/OpaqAI/dataproofs-dotnet/issues/76)). net-did already pins NetCrypto 2.0.0 and NetCid 1.7.0. |
 
 When a CHANGELOG entry names a downstream issue, tagging the release is the signal that issue waits
 for: after the publish job succeeds, note the released version on the downstream issue. A release

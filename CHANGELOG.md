@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [3.0.0] - 2026-12-18
+## [3.0.0] - 2026-12-26
 
 **This is a major release.** This library's public API only adds: the `PublicAPI.Unshipped.txt` files gain 163 lines
 and lose none, 103 of them compiler-generated record members that 2.1.0 already had (issue #101), and 15 of the new
@@ -902,8 +902,7 @@ documentation.
   2.1.0 derived presentations from them that verified. This release refuses to derive from them, and
   `VerifyBaseProof(Async)` reports them unverified, so their issuer must reissue them. Presentations that 2.1.0
   derived from them still verify. No use of these layouts is known, although `id` is the language code for
-  Indonesian, and by the 2.1.0 worked example that keeps such a narrowing out of the major. `RELEASING.md`'s 3.0.0
-  worked example proposes a rule for refusing this library's own earlier, working output.
+  Indonesian, and by the 2.1.0 worked example that keeps such a narrowing out of the major.
 
 *The rest is minor or patch material:*
 

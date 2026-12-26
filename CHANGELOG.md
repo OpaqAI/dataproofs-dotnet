@@ -669,7 +669,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `github.com/moisesja/dataproofs-dotnet`. The packages' project and repository URLs, their SourceLink and the help links
   of diagnostic `DPD0001` name the new address from this release on; published versions keep the old one. Old repository,
   pull request and file links redirect. Old issue links return 404 to visitors who are not signed in, so this
-  file's links were updated. Package IDs, namespaces, the public API, the license and the copyright do not change.
+  file's links were updated. The move does not change package IDs, namespaces, the public API, the license or the
+  copyright.
 
 ### Security
 

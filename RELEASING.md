@@ -38,8 +38,14 @@ commit that: `main`'s `ac-1`…`ac-12` jobs are green, `CHANGELOG.md` has the ma
 section, and the tag's SemVer matches the [versioning policy](#versioning-policy) below. Reject
 the deployment if any of those fail — a rejected deployment runs nothing and publishes nothing.
 
-**What the gate does not cover.** Repository admins, today the `OpaqAI` organization admins, can change this environment,
-the `main` ruleset and the workflows. The gate holds only while those settings do.
+**What the gate does not cover.**
+
+- Repository admins, today the `OpaqAI` organization admins, can change this environment and the `main` ruleset.
+- A `v*` tag runs the `publish.yml` of the commit it points to. An account or app with write access can tag a commit
+  whose `publish.yml` has no `environment:` line, and that run does not wait for approval. The environment named in the
+  nuget.org policy is what refuses its login. That field is optional on nuget.org, so set it.
+- An owner of the packages on nuget.org can publish with their own API key, without this workflow. When an organization
+  owns them, so can its members.
 
 Re-verify the rule after any repository-settings change:
 
@@ -62,7 +68,8 @@ One-time owner actions (cannot be automated):
 - ~~Optional: make the `ci.yml` jobs required status checks on `main`.~~ Done 2026-10-27: ruleset
   `main: required CI` (id 25966034) requires the 12 PR-time jobs, pinned to GitHub Actions, with a
   bypass for the repository admin role. The move to `OpaqAI` dropped that bypass, and it was restored the same day,
-  2026-12-26. Re-verify after any settings change with
+  2026-12-26 (`gh api repos/OpaqAI/dataproofs-dotnet/rulesets/25966034 --jq .bypass_actors` shows it). Re-verify the
+  checks after any settings change with
   `gh api repos/OpaqAI/dataproofs-dotnet/rules/branches/main --jq '.[] | {type, checks: (.parameters.required_status_checks | length)}'`.
   An empty array means the gate is gone. A job renamed in `ci.yml` must be renamed in the ruleset too, or
   every merge stays blocked.
@@ -73,8 +80,9 @@ One-time owner actions (cannot be automated):
   repository owner `OpaqAI`, repository `dataproofs-dotnet`, workflow `publish.yml`, environment
   `nuget-release`. The policy for `moisesja/dataproofs-dotnet`, used up to v2.1.0, names the address the repository had
   before 2026-12-26. Replace it before the next `v*` tag:
-  - add the `OpaqAI` nuget.org organization as an owner of the six `DataProofsDotnet.*` packages, because a policy
-    covers only packages that its owner owns. Keep `moisesja` as an owner: the `ac-11` gate checks for that account;
+  - add the `OpaqAI` nuget.org organization as an owner of all six `DataProofsDotnet.*` packages, because a policy
+    covers only packages that its owner owns. Keep `moisesja` as an owner: the `ac-11` gate checks for that account.
+    `ac-11` does not check for `OpaqAI`, and it does not look at `DataProofsDotnet.Legacy`, so check both by hand;
   - create the new policy with `OpaqAI` as its owner, from the `moisesja` nuget.org account, which `publish.yml` names
     as `user`. Allow new versions of existing packages only, with the pattern `DataProofsDotnet.*`;
   - delete the old policy.

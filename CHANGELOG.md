@@ -859,7 +859,8 @@ remove that reference (issue #101, under *Changed*). The experimental `bbs-2023`
 This release was planned as 2.2.0, a minor. On 2026-12-18 the owner set it at 3.0.0. An independent audit of
 `v2.1.0..079d16e` (PRs #78 to #109) under the versioning policy in [`RELEASING.md`](RELEASING.md) also concluded that
 the policy requires a major. The audit was not told the owner's decision. Each change is classified below by the
-rule or worked example that governs it.
+rule or worked example that governs it. PR #110, merged after the audit, changes only the repository's address and
+documentation.
 
 *Two changes make it a major by themselves:*
 

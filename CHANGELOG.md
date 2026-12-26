@@ -5,7 +5,45 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.0.0] - 2026-12-18
+
+**This is a major release.** This library's public API only adds: the `PublicAPI.Unshipped.txt` files gain 163 lines
+and lose none, 103 of them compiler-generated record members that 2.1.0 already had (issue #101), and 15 of the new
+members are experimental (`DPD0001`). Three changes stand out, and the first two each make the release a major. *Why
+this is a major*, at the end of this section, classifies them and the other changes:
+
+- **NetCrypto 2.0.0 is the floor.** NuGet gives every consumer NetCrypto 2.0.0 or later, and code that uses its removed
+  key-store types stops compiling. So does a call to this library's `Bbs2023Cryptosuite.CreateBaseProofAsync` written
+  the way the 2.1.0 sample wrote it. See the *Migration note for code that uses NetCrypto's key stores directly*,
+  under *Changed*.
+- **`JwkConversion.FromMultikey` refuses BLS12-381 G2 Multikeys**, which 2.1.0 converted to a JWK (issue #93, under
+  *Changed*).
+- **This release cannot derive from some `bbs-2023` base proofs that 2.1.0 issued and derived from**, and their issuer
+  must reissue them. They are base proofs whose mandatory pointer selects one of three document layouts (issue #38,
+  under *Changed*) or is not allowed by RFC 6901, and base proofs whose `created` or `expires` is malformed or has no
+  timezone (issue #72, under *Fixed*). Presentations that 2.1.0 derived from them still verify, except those with such
+  a timestamp.
+
+**It also refuses input that 2.1.0 accepted, including some that this library produced.** Each entry says whether
+this library's own earlier output is among it. Read these entries before upgrading:
+
+- Data Integrity: a proof whose `created`, `expires` or another standard member is JSON `null` (issue #100, under
+  *Security*); a `created` or `expires` that is malformed or, for the RDFC suites and `bbs-2023`, has no timezone
+  (issue #72); a legacy RDFC proof whose `@context` differs from the document's (issue #65).
+- `bbs-2023`: proof values that are not in CBOR's deterministic encoding, and derived proofs whose indexes are out of
+  order or whose label map has a label the reveal does not use (PR #105); base proofs whose mandatory pointers have a
+  noncanonical array index or a `~` that RFC 6901 does not allow (issue #72, PR #89); base proofs that issue #38's
+  selection changes ask issuers to reissue; and, with the default BBS provider, derived proofs over 4,096 BBS
+  messages (issue #77, under *Security*).
+- Keys: EC and BLS public keys that are not valid points (issue #76); Ed25519 and X25519 JWKs whose `x` is not 32
+  bytes (issue #94); EC JWKs whose coordinates are not full width (NetCrypto 2.0.0, issue #101); BLS Multikeys in
+  JOSE (issue #93).
+- COSE: a COSE_Sign1 whose `alg` is not in the protected header, or whose unprotected header carries `typ` (PR #108);
+  invalid UTF-8 or simple values in headers and claims, and a repeated CWT claim key (issue #31).
+
+A project that references one of the raised dependencies directly below its new floor gets `NU1605` and must raise or
+remove that reference (issue #101, under *Changed*). The experimental `bbs-2023` holder-binding and pseudonym features
+(`DPD0001`) can change in a minor release ([`RELEASING.md`](RELEASING.md)).
 
 ### Added
 
@@ -48,7 +86,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the issuer cannot verify a blind signature, so the key-store overload checks only the returned signature's length and
   the holder verifies the credential on receipt; at most 4,096 non-mandatory statements; holder state is a NetCrypto
   handle, created by NetCrypto or reopened from its custody records. A cross-check against Grotto's Blind BBS draft-05
-  implementation runs in `ac-1`.
+  implementation runs in `ac-1`. Tracked downstream in [moisesja/credentials-dotnet#66](https://github.com/moisesja/credentials-dotnet/issues/66) and [moisesja/credentials-dotnet#69](https://github.com/moisesja/credentials-dotnet/issues/69).
   [Issue #73](https://github.com/OpaqAI/dataproofs-dotnet/issues/73)
 
 - **Experimental: `bbs-2023` pseudonyms, with and without anonymous holder binding** (diagnostic `DPD0001`), the W3C
@@ -72,7 +110,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   returned signature's length and the holder verifies the credential on receipt; no published draft-05 proof vector
   fits its two profiles; at most 4,096 non-mandatory statements; the context is 1 byte through 1 MiB, and the 1 MiB
   limit on a derived `proofValue`'s characters bounds it to about 0.75 MiB in practice; holder state is a NetCrypto
-  handle. A cross-check against Grotto's draft-05 pseudonym implementation runs in `ac-1`.
+  handle. A cross-check against Grotto's draft-05 pseudonym implementation runs in `ac-1`. Tracked downstream in
+  [moisesja/credentials-dotnet#66](https://github.com/moisesja/credentials-dotnet/issues/66) and [moisesja/credentials-dotnet#70](https://github.com/moisesja/credentials-dotnet/issues/70).
   [Issue #74](https://github.com/OpaqAI/dataproofs-dotnet/issues/74)
 
 - Data Integrity verification reports and can require pseudonyms: `ProofVerificationResult.Pseudonym` and
@@ -83,9 +122,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `0xd95d07` and `0xd95d09`) through `VerifyProof`, `VerifyProofWithPresentationHeader` and the pipeline and sets
   `HolderBindingProven` for `0xd95d09`; `TryGetProofMetadata` parses the four pseudonym headers. The derived verifier
   reports a pseudonym base proof as `UNEXPECTED_PROOF_KIND` and the base verifiers report another feature's base proof
-  as `UNEXPECTED_BBS_FEATURE`; before this change, unreleased, headers `0xd95d06` to `0xd95d09` reported
-  `UNSUPPORTED_BBS_FEATURE`. That reason now stands only for a well-formed proof of a feature the host's BBS library
-  does not provide.
+  as `UNEXPECTED_BBS_FEATURE`. `UNSUPPORTED_BBS_FEATURE` stands only for a well-formed proof of a feature the host's
+  BBS library does not provide.
   [Issue #74](https://github.com/OpaqAI/dataproofs-dotnet/issues/74)
 
 - Data Integrity verification can require holder binding: `ProofVerificationOptions.RequireHolderBinding` makes both
@@ -94,9 +132,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   accepts holder-binding derived proofs (header `0xd95d05`) through `VerifyProof` and the pipeline, sets
   `HolderBindingProven` for them, and refuses the published W3C HolderBinding derived proof, a draft-02 proof, as a
   malformed proof value. `TryGetProofMetadata` reports a proof value's feature (`Bbs2023ProofMetadata.Feature`).
-  The base verifiers report the other supported feature's base proof with the new reason `UNEXPECTED_BBS_FEATURE`,
-  and the derived verifier reports a holder-binding base proof (`0xd95d04`) as `UNEXPECTED_PROOF_KIND`; before this
-  change, unreleased with the reasons of #71, both headers `0xd95d04` and `0xd95d05` reported `UNSUPPORTED_BBS_FEATURE`.
+  The base verifiers report another feature's base proof with the new reason `UNEXPECTED_BBS_FEATURE`, and the
+  derived verifier reports a holder-binding base proof (`0xd95d04`) as `UNEXPECTED_PROOF_KIND`.
   [Issue #73](https://github.com/OpaqAI/dataproofs-dotnet/issues/73)
 
 - BBS holders can derive from an independent proof set, including a singleton array or a
@@ -108,6 +145,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stays `ProofGenerationException`. A `proof` that is missing or is not an object or array now
   reports that it must be a proof object or a nonempty proof array. A proof whose `cryptosuite`
   is missing or is not `bbs-2023` now reports that no matching base proof is present.
+  Tracked downstream in [moisesja/credentials-dotnet#65](https://github.com/moisesja/credentials-dotnet/issues/65).
   [Issue #69](https://github.com/OpaqAI/dataproofs-dotnet/issues/69)
 
 - BBS holders can verify a base credential with `VerifyBaseProofAsync` and an authorized
@@ -117,10 +155,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unbound proof option as `PROOF_VERIFICATION_ERROR`. They refuse a document whose `proof` is not a
   single object; to verify one entry of a proof set, verify a copy whose `proof` is that entry.
   They report a `ProofGenerationException` from a custom
-  canonicalizer as an unexpected failure, not as data loss; its `JsonLdDataLossException` is data loss. `TryGetProofMetadata` reports the
-  baseline proof kind and, for a base proof, its mandatory pointers in the order the proof value lists
+  canonicalizer as an unexpected failure, not as data loss; its `JsonLdDataLossException` is data loss. `TryGetProofMetadata` reports
+  whether a proof value is a base or a derived proof and, for a base proof, its mandatory pointers in the order the proof value lists
   them. The signature binds the statements those pointers select, not the pointer strings or their
-  order. Ordinary BBS verification continues to require a derived proof.
+  order. Ordinary BBS verification continues to require a derived proof. Tracked downstream in
+  [moisesja/credentials-dotnet#64](https://github.com/moisesja/credentials-dotnet/issues/64).
   [Issue #68](https://github.com/OpaqAI/dataproofs-dotnet/issues/68)
 
 - BBS derived-proof verification exposes the authenticated presentation header on
@@ -132,12 +171,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PRESENTATION_HEADER_MISMATCH` when a verified proof lacks the requested header
   or carries different bytes. The header properties are `byte[]?`: a null array
   leaves the expectation unset, and only an empty array requires, or reports, an
-  authenticated empty header. The direct method refuses a null array. [Issue #67](https://github.com/OpaqAI/dataproofs-dotnet/issues/67)
+  authenticated empty header. The direct method refuses a null array. Tracked downstream in
+  [moisesja/credentials-dotnet#61](https://github.com/moisesja/credentials-dotnet/issues/61). [Issue #67](https://github.com/OpaqAI/dataproofs-dotnet/issues/67)
 
 - Data Integrity verification problems now expose an optional `Reason` with stable,
   content-free values for unsupported suite dispatch, proof expiry, incompatible BBS
   proof kind, unsupported BBS feature, and cryptographic verification failure. The
-  existing W3C error codes and diagnostic messages retain their values.
+  existing W3C error codes and diagnostic messages retain their values. A custom suite sets the reason with the new
+  `ProofVerificationResult.FailureWithReason`. Tracked downstream in
+  [moisesja/credentials-dotnet#59](https://github.com/moisesja/credentials-dotnet/issues/59).
   [Issue #71](https://github.com/OpaqAI/dataproofs-dotnet/issues/71)
 
 - A `bbs-2023` holder can pass an empty selective pointer list to `DeriveProof` to reveal the
@@ -146,7 +188,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   least one RDF statement in the base document. Derivation requires at least one in the reveal.
   Holders on 2.0.0 or 2.1.0 need to upgrade to derive from an all-mandatory base or to present
   only the mandatory statements. Verifiers on those versions already accept both presentation
-  shapes.
+  shapes. Tracked downstream in [moisesja/credentials-dotnet#60](https://github.com/moisesja/credentials-dotnet/issues/60).
   [Issue #70](https://github.com/OpaqAI/dataproofs-dotnet/issues/70)
 
 - Added `Bbs2023Cryptosuite.CreateWithProofMessageLimit` so verifiers can set the maximum number of
@@ -154,7 +196,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   last with `CryptosuiteRegistry.Register` for pipeline use. With an available provider, the suite
   refuses over-limit proofs before calling the verifier and reports the count and limit under
   `PROOF_VERIFICATION_ERROR`. If the provider is unavailable at this stage, `BbsUnavailableException`
-  propagates. Setting `int.MaxValue` disables the message-count budget. The 1 MiB `proofValue`
+  propagates. Setting `int.MaxValue` disables the message-count budget for
+  baseline proofs; holder-binding and pseudonym proofs stay limited to 4,096 messages. The 1 MiB `proofValue`
   character limit and any separate canonicalization and application admission limits still apply.
   [Issue #75](https://github.com/OpaqAI/dataproofs-dotnet/issues/75)
 
@@ -215,7 +258,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in CBOR text, including text in skipped values. Verification reports
   `MalformedMessage` for headers and `MalformedClaims` for CWT claims.
   Invalid CBOR simple-value encodings are rejected too.
-  Replace or reissue affected external documents with valid CBOR.
+  Replace or reissue affected external documents with valid CBOR. This library's own writer
+  refuses to write either, so its earlier output is affected only where the caller supplied
+  payload bytes that already contained them.
   [Issue #31](https://github.com/OpaqAI/dataproofs-dotnet/issues/31)
 
 - A CWT claims set that repeats a claim key fails verification with
@@ -223,7 +268,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compared by value, as COSE header labels already are. `1` and `0x18 0x01`
   are the same key, and so are chunked and definite text with the same
   content. 2.1.0 accepted repeated integer keys and repeated definite-length
-  text keys. It refused any chunked text key, as the entry below explains.
+  text keys. It refused any chunked text key, as the entry below explains. This library's own
+  CWT writer refuses a repeated key, so its earlier output is affected only where the caller
+  supplied an encoded claims set that already had one.
   [Issue #31](https://github.com/OpaqAI/dataproofs-dotnet/issues/31)
 
 - Indefinite-length text is now read like definite-length text as a header
@@ -305,7 +352,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   roles. A typical credential using the VC Data Model v1 or v2 context has a
   root `type` alias and runs the keyword pass during issuance and each
   derivation. The metadata passes use token behavior verified with dotNetRDF
-  3.5.1. Verification continues to canonicalize the reveal as given.
+  3.5.1, and their tests pass with 3.5.2, this release's floor. Verification continues to canonicalize the reveal as given.
   [Issue #38](https://github.com/OpaqAI/dataproofs-dotnet/issues/38)
 
 - Base `bbs-2023` issuance validates supplied `created` and `expires` timestamps. Derivation and
@@ -316,7 +363,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `DateTimeOffset`. The parser rejects trailing newlines and five-digit years with a leading zero
   that earlier versions could accept. This also affects the existing JCS timestamp checks and
   pipeline expiry validation. Verification of `bbs-2023`, `eddsa-rdfc-2022`, and `ecdsa-rdfc-2019`
-  now refuses third-party proofs whose supplied `created` has neither `Z` nor a UTC offset.
+  now refuses proofs whose supplied `created` has neither `Z` nor a UTC offset, this library's own
+  included: 2.1.0 issued and verified an `eddsa-rdfc-2022` proof whose `created` was
+  `2026-01-02T00:00:00`, and this release refuses to issue or verify it.
   VC Data Integrity permits verifiers to accept incorrectly serialized timestamps without an
   offset. This library requires an explicit timezone.
   [Issue #72](https://github.com/OpaqAI/dataproofs-dotnet/issues/72)
@@ -368,8 +417,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   duplicate-resolver failures raise `BlsPublicKeyValidationUnavailableException` and retain the
   original exception chain. Resolver-based Data Integrity verification identifies that exception
   in its `PROOF_VERIFICATION_ERROR` diagnostic. `Bbs2023Cryptosuite.IsAvailable` probes the separate BBS
-  provider. Default BLS key generation also uses the native BLS binding. [Issue #71](https://github.com/OpaqAI/dataproofs-dotnet/issues/71) tracks machine-readable
-  verification reasons. Point validation adds work at import. Resolvers can reuse validated `PublicKeyMaterial` while the
+  provider. Default BLS key generation also uses the native BLS binding. [Issue #71](https://github.com/OpaqAI/dataproofs-dotnet/issues/71), under *Added*, adds
+  machine-readable verification reasons. Point validation adds work at import. Resolvers can reuse validated `PublicKeyMaterial` while the
   resolved key remains current.
   [Issue #76](https://github.com/OpaqAI/dataproofs-dotnet/issues/76)
 
@@ -381,7 +430,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   derived a proof that verifies. A null in place of a signed `created`, `expires`, `challenge`,
   `domain`, `nonce`, `previousProof`, `type`, `verificationMethod`, `proofPurpose`, `proofValue` or (through
   `DeriveProof`) `id` was already refused, with another message; it now reports the null member. A null `cryptosuite`,
-  and under `DeriveProofById` a null `id`, still fail base-proof selection first, with its message.
+  and under `DeriveProofById` a null `id`, fail base-proof selection first, with its message.
   [Issue #100](https://github.com/OpaqAI/dataproofs-dotnet/issues/100)
 
 - The legacy suites refuse, with `ProofGenerationException`, to create a proof that would carry a modeled member as
@@ -396,8 +445,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `0xd95d09`, the last four since issue #74),
   now refuses as a malformed proof value one whose CBOR components use a longer integer or length argument than
   needed, an indefinite-length byte string, text string, array or map, or label-map keys out of ascending order, and one
-  with a label above 2,147,483,647, which the serializer cannot write. A tag on a component, an indefinite-length
-  components array and bytes after the components array were refused before. The results are those of any malformed proof value: `PROOF_VERIFICATION_ERROR`
+  with a label above 2,147,483,647, which the serializer cannot write. A tag on a component and an indefinite-length
+  components array were refused before; bytes after the components array are refused since PR #89 (under *Fixed*). The
+  results are those of any malformed proof value: `PROOF_VERIFICATION_ERROR`
   ("The proofValue is not a valid bbs-2023 derived proof." or "… base proof.") from `VerifyProof`,
   `VerifyProofWithPresentationHeader`, both pipeline methods, `VerifyBaseProof(Async)` and
   `VerifyHolderBindingBaseProof(Async)`, and with pseudonyms `VerifyProofWithPseudonymContext` and
@@ -436,10 +486,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   identifiers, a value selected whole (with all its members, §4.7.15) and an identifier a pointer addresses are selected
   as before. Issuance and base-proof verification select the same way for their consistency checks. What is signed and
   revealed is unchanged, with either canonicalizer. For base proofs from `CreateBaseProofAsync`, tests pin this over 24
-  selection cases across 18 distinct documents, each run with two canonicalizers, against base proofs issued before this
-  change and by 2.1.0 (`tests/fixtures/generated/bbs-2023-selection/`): a base proof issued here is byte-identical to
-  one issued before it; an earlier base proof verifies and derives as it did before it; and the reveal has the same
-  canonical N-Quads. For the other derive methods, tests compare, with the built-in canonicalizer and over five
+  selection cases across 18 distinct documents, each run with two canonicalizers, against base proofs issued by the
+  unreleased build before this change and by 2.1.0 (`tests/fixtures/generated/bbs-2023-selection/`): a base proof issued here is byte-identical to
+  one issued before this change; a base proof issued before this change or by 2.1.0 verifies and derives as it did
+  before this change; and the reveal has the same canonical N-Quads. Some 2.1.0 base proofs had already
+  stopped verifying before this change, with issues #38 and #72 (the entries under *Changed* and *Fixed* that ask for
+  reissue). For the other derive methods, tests compare, with the built-in canonicalizer and over five
   documents, each reveal's canonical N-Quads with those of the reveal derived before this change. Reveals derived by
   2.1.0 still verify.
   [PR #109](https://github.com/OpaqAI/dataproofs-dotnet/pull/109)
@@ -451,15 +503,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `>= 11.0.1` (Extensions.DependencyInjection). Every 11.0.1 package ships a `net10.0` asset; the
   packages still target `net10.0`. A project that references one of these directly at a lower version
   gets NuGet's package-downgrade error `NU1605` (checked with `System.Formats.Cbor` 10.0.16) and must
-  raise or remove that reference. The public
-  API of this library does not change: the `PublicAPI.Unshipped.txt` files gain 103 lines because
+  raise or remove that reference. The dependency refresh adds, removes and changes no member of this
+  library's public API: the `PublicAPI.Unshipped.txt` files gain 103 lines because
   `Microsoft.CodeAnalysis.PublicApiAnalyzers` 5.6.0 lists the compiler-generated members of public
   records (`Equals`, `GetHashCode`, `ToString`, `==`, `!=`, `<Clone>$`, `Deconstruct`, implicit
   constructors), and each of those members is present in the published 2.1.0 assemblies.
   [Issue #101](https://github.com/OpaqAI/dataproofs-dotnet/issues/101)
 
 - **Migration note for code that uses NetCrypto's key stores directly.** NetCrypto 2.0.0 is a major
-  release, and NuGet gives a consumer of 2.2.0 NetCrypto 2.0.0 or later. It removes `IKeyStore`,
+  release, and NuGet gives a consumer of 3.0.0 NetCrypto 2.0.0 or later. It removes `IKeyStore`,
   `InMemoryKeyStore`, `KeyStoreSigner` and the alias-only members of `CapableInMemoryKeyStore`
   (`GenerateAsync(alias, keyType)`, `ImportAsync(alias, keyPair)`, `SignAsync(alias, data)`,
   `CreateSignerAsync(alias)` and the rest). It also makes `StoredKeyInfo.InstanceId` a non-nullable
@@ -467,7 +519,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `CreateSignerAsync(alias, instanceId, algorithm)` and `ListKeysAsync()` to `ICapableKeyStore`. Code
   that calls a removed member, or passes `info.InstanceId!.Value` (now the identifier's string) where
   a `KeyInstanceId` is expected, stops compiling, and so does an `ICapableKeyStore` implementation
-  until it adds the three members. Migrate with the table in
+  until it adds the three members. `ICapableKeyStore` no longer extends `IKeyStore` and now declares
+  `GetInfoAsync(alias, cancellationToken)` itself, so an implementation that implemented an `IKeyStore`
+  member explicitly must change that too. Migrate with the table in
   [NetCrypto's 2.0.0 changelog](https://github.com/OpaqAI/crypto-dotnet/blob/v2.0.0/CHANGELOG.md):
   generate with `GenerateAsync(new KeyGenerateRequest(operationId, alias, keyType))` and read the key
   from the result's `Info`; import through `TransferableKeyMaterial.FromKeyPair` and
@@ -488,9 +542,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   signs a Data Integrity proof, a JWS, an SD-JWT and a COSE_Sign1 with a store signer. For a NIST-curve
   key, the store's algorithm fixes the signature encoding: `es256-der` and `es384-der` give the DER
   that `KeyStoreSigner` returned, and `es256-p1363` and `es384-p1363` give fixed-width `r ‖ s`.
-  `ecdsa-jcs-2019`, JWS and COSE_Sign1 signing were tested with both. No member of this library's API changes: the
-  `bbs-2023` key-store overload of `CreateBaseProofAsync` already took an `ICapableKeyStore`, an alias
-  and a `KeyInstanceId`.
+  `ecdsa-jcs-2019`, JWS and COSE_Sign1 signing were tested with both. No member of this library's API changes, but
+  the `bbs-2023` key-store overload of `CreateBaseProofAsync` takes NetCrypto's `ICapableKeyStore` and
+  `KeyInstanceId`. A call that passes `info.InstanceId!.Value`, as the 2.1.0 `BbsSelectiveDisclosure` sample
+  did, compiled against 2.1.0 and fails against this release with `CS1503`; drop `!.Value`. This is one of the
+  reasons this release is a major (*Why this is a major*).
   A store signer also bounds its input. The `KeyInstanceSigner` that
   `CapableInMemoryKeyStore.CreateSignerAsync` returns refuses signing input longer than the
   `MaxInputBytes` its store advertises for the key's Sign capability. Read the bound with
@@ -520,11 +576,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `data`) unchanged. `CapableInMemoryKeyStore`'s bound is not reached that way: NetCid refuses to
   JCS-canonicalize more than 1,048,576 bytes, and the suite reports that as a
   `ProofGenerationException` before it calls the signer.
+  Tracked downstream in [moisesja/net-did#166](https://github.com/moisesja/net-did/issues/166).
   [Issue #101](https://github.com/OpaqAI/dataproofs-dotnet/issues/101)
 
 - **NetCrypto 2.0.0 behaviour that reaches this library's API.** Each of the first seven changes below
-  has a test that fails on NetCrypto 1.9.1, the previous floor. The eighth is this library's own
-  response to one of them.
+  has a test that fails on NetCrypto 1.9.1, the floor before this change (2.1.0 declared 1.7.1). The
+  eighth is this library's own response to one of them.
   [Issue #101](https://github.com/OpaqAI/dataproofs-dotnet/issues/101)
   - An EC JWK whose `x` or `y` is not the curve's full coordinate width is refused (RFC 7518
     §6.2.1.2–3: they "MUST be the full size of a coordinate for the curve"). NetCrypto 1.9.1 read a
@@ -577,9 +634,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     of the wrong length, empty, missing or not base64url) as an `ArgumentException` naming
     `publicKeyJwk`, with the message "The Ed25519 JWK is not a valid public key." (or X25519) and
     NetCrypto's exception as `InnerException`. NetCrypto 2.0.0 now refuses these keys itself under its
-    own parameter name, `jwk`; this library rewraps them to keep issue #94's contract. With NetCrypto
-    1.9.1, a wrong-length or empty `x` gave "Invalid public key length …" naming `publicKeyJwk` with
-    no inner exception, and a missing or undecodable `x` an `ArgumentException` naming `jwk`.
+    own parameter name, `jwk`; this library rewraps them to keep issue #94's contract. 2.1.0
+    accepted a wrong-length or empty `x` (issue #94, under *Fixed*), and reported a missing or
+    undecodable `x` as an `ArgumentException` naming `jwk`.
 
   Unchanged: NetCrypto 2.0.0's BBS `DeriveProof` requires strictly ascending disclosed message indexes;
   `bbs-2023` derivation passes them in ascending order whatever the order of the holder's selective
@@ -605,12 +662,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   output is among the refused input: Core `PublicKeyMaterial.ToMultikey()` emits BLS
   Multikeys. For validated conversion, use Core
   `PublicKeyMaterial.FromMultikey(value).ToJsonWebKey()`, which returns a `JsonWebKey`.
+  2.1.0 converted a G2 Multikey to a JOSE `Jwk` with `kty` `OKP` and `crv` `BLS12381G2`, and code that
+  went no further than reading it worked: `JwkThumbprint.ComputeKid(JwkConversion.FromMultikey(value))`
+  returned a key identifier for a valid G2 Multikey. That call now throws `MalformedJoseException`, and
+  the Core path returns a `JsonWebKey`, not a `Jwk`, so such code has to be adapted. This is one of the
+  reasons this release is a major (*Why this is a major*).
   [Issue #93](https://github.com/OpaqAI/dataproofs-dotnet/issues/93)
 
 - A built-in `bbs-2023` language-map pointer discloses the requested translation.
-  Earlier selectors could also copy a sibling language key such as `id`. If that
-  extra translation was bound by a mandatory child pointer, the issuer must
-  reissue the affected base proof for the updated holder. Published .NET 2.1.0
+  Earlier selectors, 2.1.0's included, could also copy a sibling language key such as
+  `id`, which is also the language code for Indonesian. If that extra translation was
+  bound by a mandatory child pointer, the issuer must reissue the affected base proof:
+  2.1.0 derived presentations from it that verified, and this release refuses to derive
+  from it and reports it unverified. Those presentations still verify. Published .NET 2.1.0
   and the pinned Digital Bazaar JavaScript holder do not produce valid
   presentations from a new base that binds only that child in this case.
   Correctly derived presentations can be verified across the tested stacks.
@@ -619,12 +683,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with that selection.
   [Issue #38](https://github.com/OpaqAI/dataproofs-dotnet/issues/38)
 
+- **Reissue three more kinds of `bbs-2023` base proof that 2.1.0 issued with the built-in canonicalizer.**
+  The language-map entry above and the JSON-literal entry below name the other kinds of issue #38.
+  Each is a base proof over a document in which a node on the path of a mandatory pointer has, beside
+  its `@id`, an `id` or a `type` that a scoped context makes an ordinary property. 2.1.0 derived
+  presentations from such a base proof, and they verified. This release refuses to derive from it:
+  `DeriveProof` and `DeriveProofById` throw `ProofGenerationException` ("The base proof's BBS header
+  does not match the document and proof configuration. ..."). `VerifyBaseProof` and
+  `VerifyBaseProofAsync` (issue #68) report it unverified. For such a document the built-in
+  canonicalizer now issues a different base `proofValue` than 2.1.0 did. Presentations that 2.1.0
+  derived from these base proofs still verify with this release. The issuer must reissue the base
+  proof with this release before a holder on this release can derive from it.
+  `tests/fixtures/generated/bbs-2023-selection/` pins the three cases: of the 40 base proofs that 2.1.0
+  issued there, over 24 selection cases each run with both canonicalizers, they are the only ones this
+  release refuses (see its `PROVENANCE.md`). *Why this is a major*, at the end of this section,
+  classifies this change.
+  [Issue #38](https://github.com/OpaqAI/dataproofs-dotnet/issues/38)
+
 - With the built-in RDFC canonicalizer, a `bbs-2023` pointer can select a whole
   JSON literal or an enclosing value. An earlier holder could sometimes use
   descendant pointers whose combined selection reconstructed the literal. Such
   pointer lists are now refused. Holders can select the enclosing literal instead.
   An issuer must reissue an existing base proof that carries a mandatory pointer
-  into a literal.
+  into a literal, including one that 2.1.0 issued and derived from.
   [Issue #38](https://github.com/OpaqAI/dataproofs-dotnet/issues/38)
 
 - Rechecked the `bbs-2023` baseline against the 10 September 2026 W3C draft. The published
@@ -695,13 +776,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     10.0.15 runtime packs without a warning. Republish them with an SDK that bundles runtime 10.0.16 or
     later: 10.0.116 or later in the 10.0.1xx band, 10.0.405 or later in the 10.0.4xx band. This
     repository now requires SDK 10.0.405 (`global.json`).
-  - **Before 2.2.0 is available**, add
+  - **Before 3.0.0 is available**, add
     `<PackageReference Include="System.Formats.Cbor" Version="10.0.16" />` and
     `<PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />` to the consuming
     project. Tested with the published 2.1.0 `DataProofsDotnet.Cose` and `DataProofsDotnet.Rdfc`
     packages, alone and with the NetCrypto 1.9.1 override described below: restore passes the audit, and
-    a COSE_Sign1 and a `bbs-2023` round trip succeed. When you move to 2.2.0, remove the
-    `System.Formats.Cbor` override or raise it to 11.0.1: 2.2.0 requires 11.0.1, and NuGet reports the
+    a COSE_Sign1 and a `bbs-2023` round trip succeed. When you move to 3.0.0, remove the
+    `System.Formats.Cbor` override or raise it to 11.0.1: 3.0.0 requires 11.0.1, and NuGet reports the
     lower direct reference as a package downgrade (`NU1605`, an error by default). The
     `Microsoft.Bcl.Cryptography` 10.0.16 override can stay.
 
@@ -722,8 +803,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [NetCrypto 1.9.0 release notes](https://github.com/moisesja/crypto-dotnet/releases/tag/v1.9.0)
   [NetCrypto 1.9.1 release notes](https://github.com/moisesja/crypto-dotnet/releases/tag/v1.9.1)
   [Issue #77](https://github.com/OpaqAI/dataproofs-dotnet/issues/77)
-  - 2.2.0 ships NetCrypto 2.0.0, which includes these fixes (issue #101, under *Changed*).
-  - **Before 2.2.0 is available**, add `<PackageReference Include="NetCrypto" Version="1.9.1" />`
+  - 3.0.0 ships NetCrypto 2.0.0, which includes these fixes (issue #101, under *Changed*).
+  - **Before 3.0.0 is available**, add `<PackageReference Include="NetCrypto" Version="1.9.1" />`
     to the verifier project, with the CVE-2026-128145 overrides in the first entry of this section. With Central Package Management, put the NetCrypto version in
     `Directory.Packages.props` and the unversioned reference in the verifier project. Check that
     restore resolves 1.9.1 or later. Compatibility with the direct override was tested on the
@@ -740,8 +821,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     encoding of a non-identity point in the prime-order subgroup. See the public-key import fix
     above for the native runtime requirement and host failure diagnostic.
     [Issue #76](https://github.com/OpaqAI/dataproofs-dotnet/issues/76)
-  - The dependency upgrade alone retains this library's issuance and derivation checks for
-    all-mandatory credentials and mandatory-only disclosures, respectively.
+  - Overriding NetCrypto alone on 2.0.0 or 2.1.0 does not add this release's support for
+    all-mandatory credentials and mandatory-only disclosures.
     [Issue #70](https://github.com/OpaqAI/dataproofs-dotnet/issues/70)
 
 - **The JCS suites verify the proof as received.** Through `DataIntegrityProofPipeline`, `eddsa-jcs-2022` and
@@ -755,11 +836,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shows it for both suites, and every release tag carries the same code. The JCS suites now hash the proof
   object as the secured document carries it, without its `proofValue`. `ICryptosuite.VerifyProof` called directly
   takes a model and hashes its serialization, as before, so read proofs from JSON through the pipeline.
+  Tracked downstream in [moisesja/net-did#166](https://github.com/moisesja/net-did/issues/166).
   [Issue #100](https://github.com/OpaqAI/dataproofs-dotnet/issues/100)
   - **A proof member that is JSON `null` is refused.** `Verify` and `VerifyAsync`, and
     `Bbs2023Cryptosuite.VerifyBaseProof` and `VerifyBaseProofAsync`, which run the pipeline, report a proof whose
-    `id`, `type`, `cryptosuite`, `created`, `expires`, `verificationMethod`, `proofPurpose`, `challenge`, `domain`,
-    `nonce`, `previousProof`, `@context` or `proofValue` is JSON `null` as `PROOF_VERIFICATION_ERROR`, with the message
+    `id`, `cryptosuite`, `created`, `expires`, `challenge`, `domain`, `nonce`, `previousProof`, `@context` or
+    `proofValue` is JSON `null` as `PROOF_VERIFICATION_ERROR`, with the message
     "The proof member '<name>' is null.", for every suite, even when its signer signed the `null`. VC DI 1.0 §2.1
     gives none of these members a null value, apart from `@context`, which it does not define for a proof. A null
     `@context` is refused with them: the model reads it as absent, where the JCS suites' Verify Proof step 4 reads it
@@ -780,6 +862,125 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     except that the legacy JCS variant wrote a caller's `Context` whose value is JSON `null` as `"@context": null`.
     The pipeline now refuses such a proof; reissue it without that `Context`. The legacy JCS variant now refuses those
     options (under *Fixed*). A proof from elsewhere that carries a null modeled member must be reissued without it.
+
+### Why this is a major
+
+This release was planned as 2.2.0, a minor. On 2026-12-18 the owner set it at 3.0.0. An independent audit of
+`v2.1.0..079d16e` (PRs #78 to #109) under the versioning policy in [`RELEASING.md`](RELEASING.md) also concluded that
+the policy requires a major. The audit was not told the owner's decision. Each change is classified below by the
+rule or worked example that governs it. PR #110, merged after the audit, changes only the repository's address and
+documentation.
+
+*Two changes make it a major by themselves:*
+
+- *NetCrypto 2.0.0 becomes the floor (issue #101).* The policy calls a change non-breaking when "no source has to
+  change". NetCrypto 2.0.0 does the following:
+  - it removes `IKeyStore`, `InMemoryKeyStore` and `KeyStoreSigner`;
+  - it makes `StoredKeyInfo.InstanceId` a non-nullable `KeyInstanceId`;
+  - it adds members to `ICapableKeyStore`.
+
+  NuGet gives every consumer of this release NetCrypto 2.0.0 or later, and a lower direct reference fails restore
+  with `NU1605`. No line of this library's `PublicAPI` files is removed or changed. Its key-store overload of
+  `Bbs2023Cryptosuite.CreateBaseProofAsync` takes NetCrypto's `ICapableKeyStore` and `KeyInstanceId`, though. The
+  call the 2.1.0 `BbsSelectiveDisclosure` sample made, with `info.InstanceId!.Value`, compiles against 2.1.0 and
+  fails against this release with `CS1503`. A consumer's own `ICapableKeyStore` stops compiling until it adds the
+  new members. By the 2.0.0 worked example, a source break is a major even when no known consumer has it.
+  `RELEASING.md`'s 3.0.0 worked example records the rule for a dependency's major.
+- *`JwkConversion.FromMultikey` refuses BLS12-381 G2 Multikeys (issue #93).* These keys have a known conformant use:
+  - W3C Controlled Identifiers 1.0 §2.2.2 defines the G2 Multikey header;
+  - Example 1 of the W3C BBS cryptosuite specification is a G2 Multikey;
+  - Core `PublicKeyMaterial.ToMultikey()` emits them.
+
+  2.1.0 converted one to a JWK, and `JwkThumbprint.ComputeKid` of that JWK returned a key identifier. This release
+  throws `MalformedJoseException` instead. The 2.1.0 worked example says: "A narrowing whose refused shape has a known
+  conformant use is a major." The G1 half alone would be a patch, because §2.2.2 defines no G1 header.
+
+*A third change refuses this library's own earlier output, which by the existing rules is minor material:*
+
+- *`bbs-2023` base proofs that 2.1.0 issued over three document layouts (issue #38).* The layouts are a scoped `id` or
+  `type` beside `@id`, a language map with an `id` key, and a JSON literal, each on the path of a mandatory pointer.
+  2.1.0 derived presentations from them that verified. This release refuses to derive from them, and
+  `VerifyBaseProof(Async)` reports them unverified, so their issuer must reissue them. Presentations that 2.1.0
+  derived from them still verify. No use of these layouts is known, although `id` is the language code for
+  Indonesian, and by the 2.1.0 worked example that keeps such a narrowing out of the major. `RELEASING.md`'s 3.0.0
+  worked example proposes a rule for refusing this library's own earlier, working output.
+
+*The rest is minor or patch material:*
+
+- *The public API only adds* (SemVer §7). The `PublicAPI.Unshipped.txt` files of Core, Jose and Rdfc gain 163 lines
+  and lose none. Of those lines:
+  - 103 are compiler-generated record members that 2.1.0 already had;
+  - 15 are experimental (`DPD0001`), outside the API rules ([`RELEASING.md`](RELEASING.md), *Experimental
+    features*).
+
+  ApiCompat finds no member of the published 2.1.0 assemblies missing from this release in any of the six packages.
+  No existing member gains a parameter or a new `[Obsolete]`.
+- *Emitted output changes in three places:*
+  - **Blank node identifiers.** `bbs-2023` reveal documents no longer carry most blank node identifiers of the nodes
+    on a pointer's path (VC Data Integrity 1.1 §4.7.14 step 2; the PR #109 entry names the two kinds still kept).
+    Their canonical N-Quads are unchanged, and 2.1.0 reveals still verify.
+  - **Language-map pointers.** With the built-in canonicalizer, a language-map pointer discloses only the requested
+    translation, where earlier selectors could also copy a sibling one (issue #38).
+  - **Base proofs for the first two layouts above.** For those layouts the built-in canonicalizer issues a different
+    base `proofValue` than 2.1.0 did (issue #38). For the third it refuses to issue one.
+
+  The first two bring output into conformance (the minor rule). For the third, no conformant reader is known to
+  depend on the old bytes (the 1.3.0 test).
+- *The accept-set narrows for input that the governing specification allows or does not forbid.* That is minor
+  material, and none of it has a known conformant use (the 2.1.0 worked example):
+  - a `null` `@context` in a proof (issue #100);
+  - a `created` without a timezone, which VC Data Integrity lets a verifier accept, this library's own 2.1.0 output
+    included (issue #72);
+  - a CWT NumericDate less than a millisecond before 0001-01-01, which RFC 8392 does not limit (PR #108);
+  - a legacy RDFC proof whose `@context` differs from the document's (issue #65);
+  - `bbs-2023` proof values in another valid CBOR encoding than the deterministic one, and derived proofs whose index
+    lists are out of order or whose label map has an unused label, none of which this library or
+    `@digitalbazaar/bbs-2023-cryptosuite` 2.0.1 writes (PR #105);
+  - a COSE `alg` in the unprotected header that external data authenticates, which RFC 9052 §3.1 allows (PR #108);
+  - with the default BBS provider, derived proofs over 4,096 BBS messages (issue #77);
+  - descendant pointers into a JSON literal, and the base proofs that issue #38 asks issuers to reissue.
+
+  Importing a valid BLS public key also needs NetCrypto's native point validator now, which ships for five platforms;
+  elsewhere the import fails (issue #76). That is minor material too: a new platform requirement, not a narrower
+  reading of a specification.
+- *The accept-set also narrows for input that was invalid* (patch material by the accept-set rule):
+  - a `null` in any other modeled proof member (VC Data Integrity 1.0 §2.1), and a base proof without `type` (issue
+    #100);
+  - a COSE `typ` in the unprotected header (RFC 9596 §2), and an `alg` in the unprotected header with no external
+    data, as in the cose-wg example `sign-pass-01` (RFC 9052 §3.1; PR #108);
+  - invalid UTF-8 and invalid simple values in COSE and CWT CBOR, and repeated CWT claim keys (RFC 8949; issue #31);
+  - key material that is not a valid key: off-curve EC and invalid BLS points (issue #76), an Ed25519 or X25519 `x`
+    that is not 32 bytes (RFC 8037 §2; issue #94), and EC JWK coordinates that are not full width (RFC 7518
+    §6.2.1.2–3; issue #101);
+  - a malformed `created` or `expires`, such as one that ends in a newline, this library's own 2.1.0 output included
+    (issue #72);
+  - a secp256k1 public key in SEC1 hybrid encoding, which the APIs that verified under it never documented (issue
+    #101);
+  - BLS12-381 G1 Multikeys in JOSE (issue #93);
+  - JSON Pointers that RFC 6901 does not allow (issue #72, PR #89);
+  - bytes after a `bbs-2023` proof value's CBOR array (PR #89).
+
+  Some of this refuses this library's own earlier output, and each entry says so.
+- *One other raised floor with types in the public API crosses a major.* `Microsoft.Extensions.DependencyInjection.Abstractions`,
+  used by `DataProofsDotnet.Extensions.DependencyInjection`, goes from 10.0.8 to 11.0.1 and removes no public member
+  (issue #101).
+- *Exception contracts change in places that were faults or already refusals.* The first is minor material by the 1.4.0
+  rule, because unauthenticated input reaches it; the rest are patch material:
+  - `Cwt.DecodeClaims` throws `CoseException`, and `Cwt.Verify` returns `MalformedClaims`, for an out-of-range
+    NumericDate that raised `ArgumentOutOfRangeException` in 2.1.0 (PR #108);
+  - signing with NetCrypto's `KeyPairSigner` and a token that is already cancelled throws
+    `OperationCanceledException`, where 2.1.0 signed (issue #101);
+  - `CoseSign1.Verify` returns `PayloadMissing` instead of throwing `ArgumentException` for an embedded payload with a
+    detached one (PR #108);
+  - `JwtHandler.Verify` and `Cwt.Verify` return results at the clock-skew edges instead of throwing
+    `ArgumentOutOfRangeException` (PR #108). JWT's `exp` boundary is unchanged: a token whose `exp` plus the skew
+    equals the current time is still valid;
+  - `JwkConversion` reports invalid EC points as `MalformedJoseException` (issue #93).
+
+  Cancellation that a caller's document loader throws now propagates, and so does cancellation that a caller's
+  canonicalizer throws during `bbs-2023` verification. Legacy RDFC issuance no longer wraps a caller canonicalizer's
+  exceptions (issue #66). That path is open only through components the caller supplies, so the 1.4.0 rule does not
+  reach it.
 
 ## [2.1.0] - 2026-11-22
 
@@ -1679,7 +1880,7 @@ require the combined release classification stated at the top of this entry.
   with `ProofGenerationException` naming the remedy: select at least one non-mandatory statement, or
   leave one. Lifting this needs a NetCrypto change.
 
-  *2026-12-05 update.* This limitation is resolved for the forthcoming 2.2.0 release with
+  *2026-12-05 update.* This limitation is resolved for the forthcoming 3.0.0 release with
   NetCrypto 1.9.1. [Issue #70](https://github.com/OpaqAI/dataproofs-dotnet/issues/70)
 
 ## [1.5.0] - 2026-10-28

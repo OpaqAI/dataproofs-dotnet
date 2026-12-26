@@ -23,24 +23,34 @@ binding has landed — see `docs/dependencies/netcrypto-bbs-header.md`).
 
 The `nuget-release` environment carries a **required-reviewer** protection rule. Verified
 configuration (2026-08-04, issue
-[#20](https://github.com/moisesja/dataproofs-dotnet/issues/20)):
+[#20](https://github.com/OpaqAI/dataproofs-dotnet/issues/20); checked again on 2026-12-26, after the repository moved
+to the `OpaqAI` organization, with the same values):
 
 | Setting | Value | Why |
 | --- | --- | --- |
-| Required reviewer | `moisesja` (repo owner) | The only person who may release. |
-| `can_admins_bypass` | `false` | Admins — including the owner — cannot push a deployment through without the review step. |
+| Required reviewer | `moisesja` | The only account that can approve a release run. |
+| `can_admins_bypass` | `false` | Admins — including the reviewer — cannot push a deployment through without the review step. |
 | `prevent_self_review` | `false` | Single-maintainer project: the person who pushes the tag must be able to approve it, or no release could ever ship. This is a known weakness of a one-person reviewer pool, not an oversight — it makes the gate a deliberate second action, not an independent second pair of eyes. |
 | Deployment branch/tag policy | none | Any `v*` tag may reach the gate; the reviewer, not a ref filter, is the control. |
 
-**Who approves, and when.** The repo owner approves, and only after confirming on the tagged
+**Who approves, and when.** `moisesja` approves, and only after confirming on the tagged
 commit that: `main`'s `ac-1`…`ac-12` jobs are green, `CHANGELOG.md` has the matching version
 section, and the tag's SemVer matches the [versioning policy](#versioning-policy) below. Reject
 the deployment if any of those fail — a rejected deployment runs nothing and publishes nothing.
 
+**What the gate does not cover.**
+
+- Repository admins, today the `OpaqAI` organization admins, can change this environment and the `main` ruleset.
+- A `v*` tag runs the `publish.yml` of the commit it points to. An account or app with write access can tag a commit
+  whose `publish.yml` has no `environment:` line, and that run does not wait for approval. The environment named in the
+  nuget.org policy is what refuses its login. That field is optional on nuget.org, so set it.
+- An owner of the packages on nuget.org can publish with their own API key, without this workflow. When an organization
+  owns them, so can its members.
+
 Re-verify the rule after any repository-settings change:
 
 ```
-gh api repos/moisesja/dataproofs-dotnet/environments/nuget-release \
+gh api repos/OpaqAI/dataproofs-dotnet/environments/nuget-release \
   --jq '{can_admins_bypass, rules: [.protection_rules[] | {type, prevent_self_review, reviewers: [.reviewers[]?.reviewer.login]}]}'
 ```
 
@@ -57,16 +67,25 @@ One-time owner actions (cannot be automated):
 - Reserve the `DataProofsDotnet` ID prefix on nuget.org (AC-11 fails closed until done).
 - ~~Optional: make the `ci.yml` jobs required status checks on `main`.~~ Done 2026-10-27: ruleset
   `main: required CI` (id 25966034) requires the 12 PR-time jobs, pinned to GitHub Actions, with a
-  bypass for the repository admin role. Re-verify after any settings change with
-  `gh api repos/moisesja/dataproofs-dotnet/rules/branches/main --jq '.[] | {type, checks: (.parameters.required_status_checks | length)}'`.
+  bypass for the repository admin role. The move to `OpaqAI` dropped that bypass, and it was restored the same day,
+  2026-12-26 (`gh api repos/OpaqAI/dataproofs-dotnet/rulesets/25966034 --jq .bypass_actors` shows it). Re-verify the
+  checks after any settings change with
+  `gh api repos/OpaqAI/dataproofs-dotnet/rules/branches/main --jq '.[] | {type, checks: (.parameters.required_status_checks | length)}'`.
   An empty array means the gate is gone. A job renamed in `ci.yml` must be renamed in the ruleset too, or
   every merge stays blocked.
 - ~~Create the `nuget-release` environment with required reviewers (no secret needed).~~ Done
   2026-08-04 — see [Approval gate](#approval-gate). The environment existed from 2026-06-13 but
   carried **no** protection rules until then.
 - Create a **Trusted Publishing policy** on nuget.org (account → Trusted Publishing) for
-  owner `moisesja`, repository `moisesja/dataproofs-dotnet`, workflow `publish.yml`, environment
-  `nuget-release`.
+  repository owner `OpaqAI`, repository `dataproofs-dotnet`, workflow `publish.yml`, environment
+  `nuget-release`. The policy for `moisesja/dataproofs-dotnet`, used up to v2.1.0, names the address the repository had
+  before 2026-12-26. Replace it before the next `v*` tag:
+  - add the `OpaqAI` nuget.org organization as an owner of all six `DataProofsDotnet.*` packages, because a policy
+    covers only packages that its owner owns. Keep `moisesja` as an owner: the `ac-11` gate checks for that account.
+    `ac-11` does not check for `OpaqAI`, and it does not look at `DataProofsDotnet.Legacy`, so check both by hand;
+  - create the new policy with `OpaqAI` as its owner, from the `moisesja` nuget.org account, which `publish.yml` names
+    as `user`. Allow new versions of existing packages only, with the pattern `DataProofsDotnet.*`;
+  - delete the old policy.
 
 The package version is derived from the tag (`v0.1.0-preview.1` → `0.1.0-preview.1`; `v1.0.0` →
 `1.0.0`), overriding the dev-default `DataProofsVersion` in `Directory.Build.props` via
@@ -302,9 +321,9 @@ unblocks their work:
 
 | Repository | Packages | Open dependency on a release |
 | --- | --- | --- |
-| [moisesja/zcap-dotnet](https://github.com/moisesja/zcap-dotnet) (`ZcapLd.Core`, `ZcapLd.AspNetCore`) | `Core`, `Rdfc`, `Legacy` | [#154](https://github.com/moisesja/zcap-dotnet/issues/154) (native AOT) waits for the release that closes [#27](https://github.com/moisesja/dataproofs-dotnet/issues/27) — v1.4.0 — and then bumps to it. The follow-up to [#159](https://github.com/moisesja/zcap-dotnet/issues/159) adopts `LegacyVariantVerification.ConstructedVariantOnly`, new in v2.0.0; a test there pins its absence and fails on the bump by design. v3.0.0 declares NetCrypto `>= 2.0.0` and NetCid `>= 1.7.0`, so the move to it must raise `ZcapLd.Core`'s direct NetCrypto 1.7.1 and NetCid 1.6.0 references, which otherwise fail restore with `NU1605`; [#174](https://github.com/moisesja/zcap-dotnet/issues/174) asks for NetCrypto 1.9.1. |
-| [moisesja/credentials-dotnet](https://github.com/moisesja/credentials-dotnet) | `Core`, `Rdfc`, `Jose`, `Cose` (it pins `Extensions.DependencyInjection` but no project references it) | v2.1.0 closes the upstream half of [#33](https://github.com/moisesja/credentials-dotnet/issues/33) (`x5c` issuer keys, issue [#46](https://github.com/moisesja/dataproofs-dotnet/issues/46)), [#37](https://github.com/moisesja/credentials-dotnet/issues/37) (Type Metadata processing, issue [#47](https://github.com/moisesja/dataproofs-dotnet/issues/47)), [#38](https://github.com/moisesja/credentials-dotnet/issues/38) (the re-pin to -27, issue [#49](https://github.com/moisesja/dataproofs-dotnet/issues/49)), [#50](https://github.com/moisesja/credentials-dotnet/issues/50) (`nbf`/`exp`, issue [#45](https://github.com/moisesja/dataproofs-dotnet/issues/45)), [#51](https://github.com/moisesja/credentials-dotnet/issues/51) (nested claims named like reserved ones, issue [#48](https://github.com/moisesja/dataproofs-dotnet/issues/48)), [#52](https://github.com/moisesja/credentials-dotnet/issues/52) and [#53](https://github.com/moisesja/credentials-dotnet/issues/53) (the `System.Formats.Cbor` advisory and its local pin, issue [#50](https://github.com/moisesja/dataproofs-dotnet/issues/50)), and the upstream half of [#43](https://github.com/moisesja/credentials-dotnet/issues/43) (`bbs-2023` base proofs with a key-store key, a `Bbs2023Cryptosuite.CreateBaseProofAsync` overload taking an `ICapableKeyStore`, issue [#44](https://github.com/moisesja/dataproofs-dotnet/issues/44)). [#35](https://github.com/moisesja/credentials-dotnet/issues/35) (W3C `vc+sd-jwt`) builds on the generic layer and waits for no release, but `SdJwtVcVerifier` no longer accepts `vc+sd-jwt` (issue #49). It treats warnings as errors, so the bump also meets the `[Obsolete]` on `SdJwtVcConstants.TransitionalMediaType` if it uses that constant, and the expiry check of issue #45 in any test that verifies a fixed credential. v3.0.0 closes the upstream half of [#59](https://github.com/moisesja/credentials-dotnet/issues/59) (verification reasons, issue [#71](https://github.com/moisesja/dataproofs-dotnet/issues/71)), [#60](https://github.com/moisesja/credentials-dotnet/issues/60) (mandatory-only disclosure, issue [#70](https://github.com/moisesja/dataproofs-dotnet/issues/70)), [#61](https://github.com/moisesja/credentials-dotnet/issues/61) (presentation header, issue [#67](https://github.com/moisesja/dataproofs-dotnet/issues/67)), [#64](https://github.com/moisesja/credentials-dotnet/issues/64) (base-proof verification and metadata, issue [#68](https://github.com/moisesja/dataproofs-dotnet/issues/68)), [#65](https://github.com/moisesja/credentials-dotnet/issues/65) (derivation from a proof set, issue [#69](https://github.com/moisesja/dataproofs-dotnet/issues/69)), and [#66](https://github.com/moisesja/credentials-dotnet/issues/66), [#69](https://github.com/moisesja/credentials-dotnet/issues/69) and [#70](https://github.com/moisesja/credentials-dotnet/issues/70) (holder binding and pseudonyms, issues [#73](https://github.com/moisesja/dataproofs-dotnet/issues/73) and [#74](https://github.com/moisesja/dataproofs-dotnet/issues/74), experimental: the API raises `DPD0001`, which a caller suppresses to use it). v3.0.0 declares NetCrypto `>= 2.0.0` and NetCid `>= 1.7.0`, so the bump must raise `Credentials.Core`'s direct NetCrypto (1.7.1) and NetCid (1.6.0) references, which otherwise fail restore with `NU1605`, and migrate any use of NetCrypto's removed key-store types (CHANGELOG [3.0.0], issue [#101](https://github.com/moisesja/dataproofs-dotnet/issues/101)). |
-| [moisesja/net-did](https://github.com/moisesja/net-did) (`NetDid.Core`, did:webvh) | `Core` | [#166](https://github.com/moisesja/net-did/issues/166) adopts v3.0.0, the first release built on NetCrypto 2.0, and reads its CHANGELOG for changes to `eddsa-jcs-2022`, `DataIntegrityProofPipeline`, `PublicKeyMaterial` and verification results. Among them: the pipeline refuses a proof with a JSON `null` member (issue [#100](https://github.com/moisesja/dataproofs-dotnet/issues/100)), and key import validates points (issue [#76](https://github.com/moisesja/dataproofs-dotnet/issues/76)). net-did already pins NetCrypto 2.0.0 and NetCid 1.7.0. |
+| [moisesja/zcap-dotnet](https://github.com/moisesja/zcap-dotnet) (`ZcapLd.Core`, `ZcapLd.AspNetCore`) | `Core`, `Rdfc`, `Legacy` | [#154](https://github.com/moisesja/zcap-dotnet/issues/154) (native AOT) waits for the release that closes [#27](https://github.com/OpaqAI/dataproofs-dotnet/issues/27) — v1.4.0 — and then bumps to it. The follow-up to [#159](https://github.com/moisesja/zcap-dotnet/issues/159) adopts `LegacyVariantVerification.ConstructedVariantOnly`, new in v2.0.0; a test there pins its absence and fails on the bump by design. v3.0.0 declares NetCrypto `>= 2.0.0` and NetCid `>= 1.7.0`, so the move to it must raise `ZcapLd.Core`'s direct NetCrypto 1.7.1 and NetCid 1.6.0 references, which otherwise fail restore with `NU1605`; [#174](https://github.com/moisesja/zcap-dotnet/issues/174) asks for NetCrypto 1.9.1. |
+| [moisesja/credentials-dotnet](https://github.com/moisesja/credentials-dotnet) | `Core`, `Rdfc`, `Jose`, `Cose` (it pins `Extensions.DependencyInjection` but no project references it) | v2.1.0 closes the upstream half of [#33](https://github.com/moisesja/credentials-dotnet/issues/33) (`x5c` issuer keys, issue [#46](https://github.com/OpaqAI/dataproofs-dotnet/issues/46)), [#37](https://github.com/moisesja/credentials-dotnet/issues/37) (Type Metadata processing, issue [#47](https://github.com/OpaqAI/dataproofs-dotnet/issues/47)), [#38](https://github.com/moisesja/credentials-dotnet/issues/38) (the re-pin to -27, issue [#49](https://github.com/OpaqAI/dataproofs-dotnet/issues/49)), [#50](https://github.com/moisesja/credentials-dotnet/issues/50) (`nbf`/`exp`, issue [#45](https://github.com/OpaqAI/dataproofs-dotnet/issues/45)), [#51](https://github.com/moisesja/credentials-dotnet/issues/51) (nested claims named like reserved ones, issue [#48](https://github.com/OpaqAI/dataproofs-dotnet/issues/48)), [#52](https://github.com/moisesja/credentials-dotnet/issues/52) and [#53](https://github.com/moisesja/credentials-dotnet/issues/53) (the `System.Formats.Cbor` advisory and its local pin, issue [#50](https://github.com/OpaqAI/dataproofs-dotnet/issues/50)), and the upstream half of [#43](https://github.com/moisesja/credentials-dotnet/issues/43) (`bbs-2023` base proofs with a key-store key, a `Bbs2023Cryptosuite.CreateBaseProofAsync` overload taking an `ICapableKeyStore`, issue [#44](https://github.com/OpaqAI/dataproofs-dotnet/issues/44)). [#35](https://github.com/moisesja/credentials-dotnet/issues/35) (W3C `vc+sd-jwt`) builds on the generic layer and waits for no release, but `SdJwtVcVerifier` no longer accepts `vc+sd-jwt` (issue #49). It treats warnings as errors, so the bump also meets the `[Obsolete]` on `SdJwtVcConstants.TransitionalMediaType` if it uses that constant, and the expiry check of issue #45 in any test that verifies a fixed credential. v3.0.0 closes the upstream half of [#59](https://github.com/moisesja/credentials-dotnet/issues/59) (verification reasons, issue [#71](https://github.com/OpaqAI/dataproofs-dotnet/issues/71)), [#60](https://github.com/moisesja/credentials-dotnet/issues/60) (mandatory-only disclosure, issue [#70](https://github.com/OpaqAI/dataproofs-dotnet/issues/70)), [#61](https://github.com/moisesja/credentials-dotnet/issues/61) (presentation header, issue [#67](https://github.com/OpaqAI/dataproofs-dotnet/issues/67)), [#64](https://github.com/moisesja/credentials-dotnet/issues/64) (base-proof verification and metadata, issue [#68](https://github.com/OpaqAI/dataproofs-dotnet/issues/68)), [#65](https://github.com/moisesja/credentials-dotnet/issues/65) (derivation from a proof set, issue [#69](https://github.com/OpaqAI/dataproofs-dotnet/issues/69)), and [#66](https://github.com/moisesja/credentials-dotnet/issues/66), [#69](https://github.com/moisesja/credentials-dotnet/issues/69) and [#70](https://github.com/moisesja/credentials-dotnet/issues/70) (holder binding and pseudonyms, issues [#73](https://github.com/OpaqAI/dataproofs-dotnet/issues/73) and [#74](https://github.com/OpaqAI/dataproofs-dotnet/issues/74), experimental: the API raises `DPD0001`, which a caller suppresses to use it). v3.0.0 declares NetCrypto `>= 2.0.0` and NetCid `>= 1.7.0`, so the bump must raise `Credentials.Core`'s direct NetCrypto (1.7.1) and NetCid (1.6.0) references, which otherwise fail restore with `NU1605`, and migrate any use of NetCrypto's removed key-store types (CHANGELOG [3.0.0], issue [#101](https://github.com/OpaqAI/dataproofs-dotnet/issues/101)). |
+| [moisesja/net-did](https://github.com/moisesja/net-did) (`NetDid.Core`, did:webvh) | `Core` | [#166](https://github.com/moisesja/net-did/issues/166) adopts v3.0.0, the first release built on NetCrypto 2.0, and reads its CHANGELOG for changes to `eddsa-jcs-2022`, `DataIntegrityProofPipeline`, `PublicKeyMaterial` and verification results. Among them: the pipeline refuses a proof with a JSON `null` member (issue [#100](https://github.com/OpaqAI/dataproofs-dotnet/issues/100)), and key import validates points (issue [#76](https://github.com/OpaqAI/dataproofs-dotnet/issues/76)). net-did already pins NetCrypto 2.0.0 and NetCid 1.7.0. |
 
 When a CHANGELOG entry names a downstream issue, tagging the release is the signal that issue waits
 for: after the publish job succeeds, note the released version on the downstream issue. A release

@@ -17,7 +17,7 @@ digest checking, or key handling are security vulnerabilities, not ordinary bugs
 **Do not open a public GitHub issue for security vulnerabilities.**
 
 How to report: use GitHub private vulnerability reporting at
-<https://github.com/moisesja/dataproofs-dotnet/security/advisories/new>.
+<https://github.com/OpaqAI/dataproofs-dotnet/security/advisories/new>.
 
 What to expect:
 

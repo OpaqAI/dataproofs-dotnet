@@ -10,7 +10,7 @@ internal static class HolderBindingExperiment
 {
     public const string DiagnosticId = "DPD0001";
 
-    public const string UrlFormat = "https://github.com/moisesja/dataproofs-dotnet/blob/main/README.md#bind-a-bbs-credential-to-its-holder";
+    public const string UrlFormat = "https://github.com/OpaqAI/dataproofs-dotnet/blob/main/README.md#bind-a-bbs-credential-to-its-holder";
 
-    public const string PseudonymUrlFormat = "https://github.com/moisesja/dataproofs-dotnet/blob/main/README.md#pseudonymous-bbs-presentations";
+    public const string PseudonymUrlFormat = "https://github.com/OpaqAI/dataproofs-dotnet/blob/main/README.md#pseudonymous-bbs-presentations";
 }

@@ -29,7 +29,7 @@ Undisclosed vulnerabilities are **not** recorded here: `tasks/` reaches public `
 
 - `gh pr view N --json title,body,baseRefOid,headRefOid,commits,files`, then every review, PR comment and
   inline comment:
-  `gh api repos/moisesja/dataproofs-dotnet/pulls/N/reviews --paginate`, `.../issues/N/comments --paginate`,
+  `gh api repos/OpaqAI/dataproofs-dotnet/pulls/N/reviews --paginate`, `.../issues/N/comments --paginate`,
   `.../pulls/N/comments --paginate`.
 - Make an isolated copy of the exact head: `git fetch origin pull/N/head`, then
   `git worktree add --detach <scratchpad>/pr-N-<short-sha> <sha>` (or `git archive`). Never edit product files
@@ -91,7 +91,7 @@ Undisclosed vulnerabilities are **not** recorded here: `tasks/` reaches public `
 - Never post an exploitable vulnerability that exists in already released code. Tell the owner only
   (`adversarial-review`, Disclosure).
 - Post with `gh pr review N --comment --body-file <file>`. The state is always COMMENT. For inline findings,
-  use `gh api repos/moisesja/dataproofs-dotnet/pulls/N/reviews --method POST --input <payload.json>` with
+  use `gh api repos/OpaqAI/dataproofs-dotnet/pulls/N/reviews --method POST --input <payload.json>` with
   `"event": "COMMENT"` and a `comments` array.
 - If the GitHub connector returns 403 on writes, use the authenticated `gh` CLI. A sandboxed keychain failure
   looks like bad credentials, so retry outside the sandbox before calling auth blocked (lessons 2026-11-20).

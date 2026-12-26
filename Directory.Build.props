@@ -25,8 +25,8 @@
     <Company>dataproofs-dotnet contributors</Company>
     <Copyright>Copyright (c) 2026 Moises E Jaramillo and dataproofs-dotnet contributors</Copyright>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/moisesja/dataproofs-dotnet</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/moisesja/dataproofs-dotnet</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/OpaqAI/dataproofs-dotnet</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/OpaqAI/dataproofs-dotnet</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>data-integrity;verifiable-credentials;proofs;jose;cose;sd-jwt;jws;jwe;cwt;w3c;ietf;ssi</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>

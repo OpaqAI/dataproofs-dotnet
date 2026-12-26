@@ -201,3 +201,7 @@ on `fix/issue-100-jcs-received-proof`.
 - 2026-12-18: PR #108 (COSE `alg` only from the protected header; no unprotected `typ`; payload placement, CWT NumericDate
   range and JWT clock-skew edges reported as results) merged by the owner as `e9840a1` after two review rounds. PR #109
   (bbs-2023 selection keeps only non-blank node identifiers) awaits its first review; release prep follows it.
+- 2026-12-18: PR #109 merged by the owner as `079d16e` after a ready verdict on `daad5d2`. Every milestone PR is merged
+  (#102, #103, #104, #105, #106, #107, #108, #109). Release prep started on `chore/release-2.2.0` from `079d16e`.
+- 2026-12-18: the owner changed the release version to **3.0.0** (a major), superseding Decision 0. Release prep moved to
+  `chore/release-3.0.0`.

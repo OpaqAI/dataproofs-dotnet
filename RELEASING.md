@@ -307,15 +307,7 @@ refused input makes the narrowing a major.
 
 The same release refuses `bbs-2023` base proofs that 2.1.0 issued over three document layouts and derived from (issue
 #38). Presentations derived from them still verify, but their issuer must reissue them. By the 2.1.0 example this is
-minor material, because no use of these layouts is known. *Proposed, for the owner to keep or strike:* **an accept-set
-narrowing that refuses this library's own earlier output, which the previous release accepted, is a major when a later
-version could accept that output and stay conformant.** 1.2.1's case stays a patch under it: the shape it refused was
-invalid, and no conformant version could accept it. Adopting the sentence would change earlier judgments. At least
-these minors would have been majors:
-- 2.1.0, for the two RFC-valid shapes it refused from 2.0.0's issuers;
-- 1.5.0, for the valid JSON-LD documents that 1.4.0 signed and it refused;
-- 1.4.0, for the unpaired-surrogate payloads it refused from its own `JwsBuilder`, and the documents with a nested
-  duplicate name that the RDFC and legacy suites had signed.
+minor material, because no use of these layouts is known.
 
 ## Downstream consumers
 
